@@ -1,7 +1,7 @@
 # Türk Mûsikîsi Beste Formları
 
-Karaelma Nota Arşivi'ndeki eserlerin formları için kısa açıklamalar. Her formun açıklaması bizim yazdığımız bir
-özettir; tırnak içindeki cümleler aşağıdaki kitaptan, sayfası belirtilerek alınmıştır.
+Karaelma Nota Arşivi'ndeki eserlerin formları için kısa açıklamalar. Her formun açıklaması kitaptan yararlanılarak
+hazırlanmış bir özettir; tırnak içindeki cümleler aşağıdaki kitaptan, sayfası belirtilerek alınmıştır.
 
 **Kaynak:** M. Nazmi Özalp, *Türk Mûsikîsi Beste Formları*, Ankara: TRT Genel Sekreterlik Basım ve Yayın
 Müdürlüğü Yayınları, Yayın No: 239, 1992. Sayfa numaraları kitabın baskı sayfalarıdır; "Nota" numaraları kitabın
