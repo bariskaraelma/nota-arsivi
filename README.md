@@ -1,6 +1,6 @@
 # Karaelma Nota Arşivi (çevrimiçi)
 
-Türk müziği eserleri için arama sayfası: https://bariskaraelma-gif.github.io/nota-arsivi/
+Türk müziği eserleri için arama sayfası: https://bariskaraelma.github.io/nota-arsivi/
 
 - Eser bilgileri (ad, besteci, söz yazarı, makam, form, usul) kişisel nota arşivinin kataloğundan gelir.
 - Notaların çoğu için yalnız bağlantı verilir; notalar ilgili sitelerden açılır

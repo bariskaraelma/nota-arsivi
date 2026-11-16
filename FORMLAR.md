@@ -11,7 +11,7 @@ Alıntılar 5846 sayılı Fikir ve Sanat Eserleri Kanunu'nun 35. maddesi (iktiba
 sayfa gösterilerek, açıklama amacıyla ve sınırlı ölçüde yapılmıştır. Hak sahibinin isteği hâlinde kaldırılır.
 
 Bu sayfa arşivin arama sayfasında da kullanılır: eser bilgisinde form adının yanındaki 📖 işaretine basınca o formun
-açıklaması açılır — https://bariskaraelma-gif.github.io/nota-arsivi/
+açıklaması açılır — https://bariskaraelma.github.io/nota-arsivi/
 
 <!--
 Düzenleme kuralları (sayfa bu dosyayı okur):
