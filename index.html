@@ -59,6 +59,11 @@
   .rozet.var { background: var(--ana); color: #fff; }
   .rozet.bag { background: #e9dccb; color: var(--ana); }
   .rozet.yok { background: #eee; color: #999; }
+  .ns { display: inline-flex; align-items: center; gap: 3px; min-width: 44px; font-size: 12px; font-weight: 600;
+        font-variant-numeric: tabular-nums; vertical-align: middle; }
+  .ns svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ns.pc { color: var(--ana); }
+  .ns.net { color: #2f6f8f; }
   .etiket { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 5px; border-radius: 3px; margin-right: 5px; vertical-align: 1px; color: #fff; background: #888; }
   .gufte-isaret { font-size: 11px; color: var(--ana); margin-left: 6px; font-weight: 400; white-space: nowrap; }
   .kalem { font-size: 13px; line-height: 1; padding: 2px 6px; border: 1px solid #bdb5a8; border-radius: 4px; background: #fff; cursor: pointer; margin-left: 4px; }
@@ -306,7 +311,9 @@ const anahtar = e => e.ek || e[10][0] || (e[11] || [])[0] || "";
 const CV = !!window.CEVRIMICI, LINK = window.LINKLER || {};
 let cvZip = false;  // cevrimici surumde kullanicinin kendi notalar.zip'i bagli ("offline")
 const cvLink = e => LINK[anahtar(e)] || [];
-const notaVar = e => CV ? cvLink(e).length > 0 || (!!window.CV_ZIP && e[10].some(d => /^st\d/.test(d))) || (cvZip && e[10].length > 0)
+// Eserin bagli zipte bulunan dosyalari (zip bagli degilse katalogdaki dosyalarin hepsi)
+const zipteki = e => ZIP ? e[10].filter(d => ZIP.ic.has(d + ".pdf")) : e[10];
+const notaVar = e => CV ? cvLink(e).length > 0 || (!!window.CV_ZIP && e[10].some(d => /^st\d/.test(d))) || (cvZip && zipteki(e).length > 0)
                          : e[10].length > 0;
 // Notanin kaynaklari (süzgeç kutusunda site site seçim): çevrimiçi sürümde bağlantı verilen siteler + sayfada çizilenler;
 // çevrimdışında notanın zipe nereden geldiği (dosya adının öneki). Notam'ın kendi arşivi "Nota-arsiv".
@@ -549,7 +556,9 @@ function filtrele() {
   if (nota === "adtutmaz" && siralama === null)  // ayni numarali katalog kaydi ve Repertükül notasi alt alta
     sonuc.sort((a, b) => E[a][9].localeCompare(E[b][9], "tr", { numeric: true }) || /^rk:/.test(anahtar(E[a])) - /^rk:/.test(anahtar(E[b])));
   if (siralama !== null) {  // tablo basligina tiklandiysa o sutuna gore; bos degerler hep sonda
-    const s = siralama, deger = i => s < 0 ? (notaVar(E[i]) ? "1" : "") : String(E[i][s] || "");
+    // Nota sutunu: toplam versiyon sayisina gore (bilgisayar + cevrimici)
+    const surum = i => { const n = pcSurum(E[i]) + (CV ? surumSay(cvSurumler(E[i])) : 0); return n ? String(n) : ""; };
+    const s = siralama, deger = i => s < 0 ? surum(i) : String(E[i][s] || "");
     sonuc.sort((a, b) => {
       const x = deger(a), y = deger(b);
       if (!x || !y) return !x - !y;
@@ -581,13 +590,28 @@ function basliklariKur() {
     '<th data-s="' + a + '"' + (sinif && sinif.includes("gizle") ? ' class="gizle"' : "") +
     ' title="Bu sütuna göre sırala">' + ad + (siralama === a ? (artan ? " ▲" : " ▼") : "") + "</th>").join("");
 }
+// Nota sutunu: solda bilgisayar (bagli zipteki versiyon sayisi), sagda dunya (cevrimici versiyon sayisi)
+const SIMGE_PC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19.5h20"/></svg>';
+const SIMGE_NET = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>';
+// Cevrimici versiyonlar site site: sitenin PDF/gorsel baglantilari (yoksa sayfa baglantilari) + bu sitedeki SymbTr notalari
+function cvSurumler(e) {
+  const say = {}, l = cvLink(e);
+  for (const site of new Set(l.map(x => x[0]))) {
+    const s = l.filter(x => x[0] === site);
+    say[site] = s.filter(x => x[2] !== "sayfa").length || s.length;
+  }
+  const y = cvYerel(e).length;
+  if (y) say.SymbTr = (say.SymbTr || 0) + y;
+  return say;
+}
+const surumSay = o => Object.values(o).reduce((a, b) => a + b, 0);
+const pcSurum = e => (!CV || cvZip) ? zipteki(e).length : 0;
 function notaRozeti(e) {
-  if (!notaVar(e)) return '<span class="rozet yok">yok</span>';
-  if (!CV) return '<span class="rozet var">' + (e[10].length > 1 ? e[10].length + " dosya" : "nota") + "</span>";
-  if (cvYerel(e).length || cvLink(e).some(([site, , tur]) => site === "CMO" && tur === "pdf"))
-    return '<span class="rozet var" title="Notası bu sayfada açılır">nota</span>';
-  const n = new Set(cvLink(e).map(([site]) => site)).size;
-  return '<span class="rozet bag" title="Notası başka sitede">' + (n > 1 ? n + " site" : "site") + " ↗</span>";
+  const pc = pcSurum(e), cv = CV ? cvSurumler(e) : {}, net = surumSay(cv);
+  if (!pc && !net) return '<span class="rozet yok">yok</span>';
+  const kaynak = Object.entries(cv).map(([s, n]) => s + " " + n).join(", ");
+  return '<span class="ns pc"' + (pc ? ' title="Bilgisayardaki arşivde ' + pc + ' nota versiyonu">' + SIMGE_PC + pc + "v" : ">") + "</span>" +
+    (CV ? '<span class="ns net"' + (net ? ' title="Çevrimiçi ' + net + " nota versiyonu: " + esc(kaynak) + '">' + SIMGE_NET + net + "v" : ">") + "</span>" : "");
 }
 function hucre(e, a, k, kalemli) {
   if (a === -1) return notaRozeti(e) + (kalemli ? '<button class="kalem" title="Bilgilerini gir">✎</button>' : "");
@@ -717,7 +741,7 @@ function sec(n, gecmis = true) {
   if (fb) $("detay").querySelector(".fb-ac").onclick = () => formlarAc(fb);
   if (e.ek && !CV) $("kalem-ac").onclick = () => formAc(n);
   if ($("gufte-ac")) $("gufte-ac").onclick = () => (guf ? ($("gufte-panel").hidden ? gufteGoster(n) : gufteKapat()) : gufteFormu(n));
-  if (CV && !(cvZip && e[10].length)) return cvGoster(e);
+  if (CV && !(cvZip && zipteki(e).length)) return cvGoster(e);  // zipte dosyasi yoksa cevrimici kaynaklar
   if (!e[10].length) {
     mesaj("Bu eser Notam kataloğunda kayıtlı, ancak notası arşivde yok." +
       (e[11] && e[11].length ? "<br><br>Beklenen dosya: <b>" + e[11].map(a => esc(a) + ".tfc").join(", ") + "</b>" : ""));
@@ -942,10 +966,10 @@ function cvGoster(e) {
   });
 }
 function dosyaDugmeleri(e) {
-  const kutu = $("dosyalar");
-  e[10].forEach((ad, i) => {
+  const kutu = $("dosyalar"), dosyalar = CV ? zipteki(e) : e[10];  // cevrimicide yalniz bagli zipte olanlar
+  dosyalar.forEach((ad, i) => {
     const b = document.createElement("button");
-    b.textContent = e[10].length > 1 ? (i + 1) + ". dosya" : ad + ".pdf";
+    b.textContent = dosyalar.length > 1 ? (i + 1) + ". dosya" : ad + ".pdf";
     b.title = ad + ".pdf";
     b.onclick = () => ac(ad, b);
     kutu.appendChild(b);
@@ -953,9 +977,9 @@ function dosyaDugmeleri(e) {
   const yeni = document.createElement("a"); yeni.textContent = "Yeni sekmede aç ↗"; yeni.target = "_blank";
   yeni.className = "blob"; yeni.hidden = true;
   kutu.appendChild(yeni);
-  const k = Math.max(0, e[10].indexOf(istenenDosya));  // form panelinden belli bir dosya istendiyse o acilir
+  const k = Math.max(0, dosyalar.indexOf(istenenDosya));  // form panelinden belli bir dosya istendiyse o acilir
   istenenDosya = null;
-  ac(e[10][k], kutu.querySelectorAll("button")[k]);
+  ac(dosyalar[k], kutu.querySelectorAll("button")[k]);
 }
 let istenenDosya = null;
 
