@@ -1411,8 +1411,9 @@ const GRAFIK_CSS =
   ".g-ust{padding:6px 10px;font-size:14px;min-height:8px}.g-ust .g-geri{border:1px solid var(--ana);background:#fff;color:var(--ana);border-radius:5px;padding:4px 10px;cursor:pointer;font:inherit}" +
   ".g-cubuklar{padding:0 10px 16px}.g-satir{display:flex;align-items:center;gap:8px;padding:2px 4px;cursor:pointer;font-size:13.5px;border-radius:4px}" +
   ".g-satir:hover{background:#f6efe6}.g-ad{width:220px;flex:none;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-  ".g-cubuk{flex:1;display:flex;align-items:center;gap:6px;min-width:0}.g-cubuk i{display:block;height:16px;border-radius:0 3px 3px 0;min-width:2px}" +
-  ".g-cubuk em{font-style:normal;color:#555;white-space:nowrap;font-size:12.5px}.g-satir.soluk{color:#999}.g-satir.soluk i{opacity:.55}" +
+  ".g-cubuk{flex:1;display:flex;align-items:center;gap:8px;min-width:0}.g-iz{flex:1;min-width:0}" +
+  ".g-iz i{display:block;height:16px;border-radius:0 3px 3px 0;min-width:2px}" +
+  ".g-cubuk em{flex:none;width:118px;font-style:normal;color:#555;white-space:nowrap;font-size:12.5px}.g-satir.soluk{color:#999}.g-satir.soluk i{opacity:.55}" +
   ".g-pasta{display:flex;gap:24px;padding:10px 16px;align-items:flex-start;flex-wrap:wrap}.g-pasta svg{width:min(460px,90vw);flex:none}" +
   ".g-pasta path{cursor:pointer}.g-pasta path:hover{opacity:.8}.g-aciklama{flex:1;min-width:260px;font-size:13.5px}" +
   ".g-oge{display:flex;gap:8px;align-items:center;padding:3px 6px;cursor:pointer;border-radius:4px}.g-oge:hover{background:#f6efe6}" +
@@ -1450,8 +1451,8 @@ function grafikCiz() {
     const enb = Math.max(...ogeler.map(o => o.v), 1);
     html += '<div class="g-cubuklar">' + ogeler.map(o =>
       '<div class="g-satir' + (o.r === GRI ? " soluk" : "") + '" data-ad="' + esc(o.ad) + '"' + (o.grup ? ' data-grup="1"' : "") +
-      ' title="' + esc(ipucu(o)) + '"><span class="g-ad">' + esc(o.ad) + '</span><span class="g-cubuk"><i style="width:' +
-      (100 * o.v / enb) + "%;background:" + o.r + '"></i><em>' + sayi(o.v) + " · %" + yuzde(o.v) + "</em></span></div>").join("") + "</div>";
+      ' title="' + esc(ipucu(o)) + '"><span class="g-ad">' + esc(o.ad) + '</span><span class="g-cubuk"><span class="g-iz"><i style="width:' +
+      (100 * o.v / enb) + "%;background:" + o.r + '"></i></span><em>' + sayi(o.v) + " · %" + yuzde(o.v) + "</em></span></div>").join("") + "</div>";
   } else {
     const renkli = ogeler.filter(o => !o.grup), ilk = renkli.slice(0, 15);
     const kalan = ogeler.filter(o => !ilk.includes(o));
