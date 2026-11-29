@@ -1418,6 +1418,12 @@ const GRAFIK_CSS =
   ".g-pasta path{cursor:pointer}.g-pasta path:hover{opacity:.8}.g-aciklama{flex:1;min-width:260px;font-size:13.5px}" +
   ".g-oge{display:flex;gap:8px;align-items:center;padding:3px 6px;cursor:pointer;border-radius:4px}.g-oge:hover{background:#f6efe6}" +
   ".g-oge b{width:14px;height:14px;border-radius:3px;flex:none}.g-oge span{flex:1}.g-oge em{font-style:normal;color:#555}.g-oge.soluk{color:#999}";
+const DESEN_ACI = [45, -45, 0, 90];
+function desen(i) {  // ana renklerden farkli: kaydirilmis ton + iki tonlu cizgi deseni
+  const ton = (HARITA_RENK[i % HARITA_RENK.length] + 17 + 37 * Math.floor(i / HARITA_RENK.length)) % 360;
+  return { ton, aci: DESEN_ACI[Math.floor(i / 2) % 4], a: "hsl(" + ton + ",62%,46%)", b: "hsl(" + ton + ",70%,78%)" };
+}
+const desenCss = d => "repeating-linear-gradient(" + d.aci + "deg," + d.a + " 0 5px," + d.b + " 5px 9px)";
 function grafikCiz() {
   const alan = $("harita-alan"), tur = aktifTur, ust = harita.ust;
   const adi = (HARITA_ALAN[tur].find(x => x[0] === ust) || [, ""])[1], kucuk = adi.toLocaleLowerCase("tr");
@@ -1432,11 +1438,12 @@ function grafikCiz() {
   let ogeler, baslik = "";
   if (harita.grup === "diger") {  // pastadaki "Diger" dilimi: ilk 15'ten sonrakilerin hepsi
     const geri = tum.slice(15);
-    ogeler = geri.map(k => ({ ad: k.ad, v: k.v, r: renk.get(k.ad) || GRI }));
+    let j = 0;
+    ogeler = geri.map(k => renk.has(k.ad) ? { ad: k.ad, v: k.v, r: renk.get(k.ad) } : { ad: k.ad, v: k.v, r: "desen", d: desen(j++) });
     baslik = '<button class="g-geri">← Tüm ' + esc(kucuk) + "</button> <b>İlk 15 dışındaki " + sayi(geri.length) + " " + esc(kucuk) + "</b> · " +
       sayi(geri.reduce((t, k) => t + k.v, 0)) + " eser";
   } else if (harita.grup && az.length) {
-    ogeler = az.map(k => ({ ad: k.ad, v: k.v, r: GRI }));
+    ogeler = az.map((k, j) => ({ ad: k.ad, v: k.v, r: "desen", d: desen(j) }));
     baslik = '<button class="g-geri">← Tüm ' + esc(kucuk) + "</button> <b>" + esc(grupAd) + "</b> · " + sayi(azToplam) + " eser";
   } else {
     harita.grup = false;
@@ -1452,7 +1459,7 @@ function grafikCiz() {
     html += '<div class="g-cubuklar">' + ogeler.map((o, i) =>
       '<div class="g-satir' + (o.r === GRI ? " soluk" : "") + '" data-ad="' + esc(o.ad) + '"' + (o.grup ? ' data-grup="1"' : "") +
       ' title="' + esc(ipucu(o)) + '"><span class="g-no">' + (o.grup ? "" : i + 1) + '</span><span class="g-ad">' + esc(o.ad) + '</span><span class="g-cubuk"><span class="g-iz"><i style="width:' +
-      (100 * o.v / enb) + "%;background:" + o.r + '"></i></span><em>' + sayi(o.v) + " · %" + yuzde(o.v) + "</em></span></div>").join("") + "</div>";
+      (100 * o.v / enb) + "%;background:" + (o.d ? desenCss(o.d) : o.r) + '"></i></span><em>' + sayi(o.v) + " · %" + yuzde(o.v) + "</em></span></div>").join("") + "</div>";
   } else {
     const renkli = ogeler.filter(o => !o.grup), ilk = renkli.slice(0, 15);
     const kalan = ogeler.filter(o => !ilk.includes(o));
@@ -1472,14 +1479,16 @@ function grafikCiz() {
       else d = "M " + nokta(r0, a) + " L " + nokta(R, a) + " A " + R + " " + R + " 0 " + yay + " 1 " + nokta(R, b) +
         (r0 ? " L " + nokta(r0, b) + " A " + r0 + " " + r0 + " 0 " + yay + " 0 " + nokta(r0, a) : " L 230 230") + " Z";
       a = b;
-      return '<path d="' + d + '" fill="' + o.r + '" stroke="#fff" stroke-width="1.5" data-ad="' + esc(o.ad) + '"' +
+      return '<path d="' + d + '" fill="' + (o.d ? "url(#gd" + dilimler.indexOf(o) + ")" : o.r) + '" stroke="#fff" stroke-width="1.5" data-ad="' + esc(o.ad) + '"' +
         (o.grup ? ' data-grup="1"' : "") + (o.diger ? ' data-diger="1"' : "") + (o.bos ? ' data-bos="1"' : "") + "><title>" + esc(ipucu(o)) + "</title></path>";
     }).join("");
     const orta = r0 ? '<text x="230" y="226" text-anchor="middle" font-size="28" font-weight="700" fill="#333">' + sayi(tv) +
       '</text><text x="230" y="252" text-anchor="middle" font-size="15" fill="#777">eser</text>' : "";
-    html += '<div class="g-pasta"><svg viewBox="0 0 460 460">' + yollar + orta + '</svg><div class="g-aciklama">' + dilimler.map(o =>
+    const tanim = "<defs>" + dilimler.map((o, i) => !o.d ? "" : '<pattern id="gd' + i + '" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(' +
+      o.d.aci + ')"><rect width="9" height="9" fill="' + o.d.b + '"/><rect width="5" height="9" fill="' + o.d.a + '"/></pattern>').join("") + "</defs>";
+    html += '<div class="g-pasta"><svg viewBox="0 0 460 460">' + tanim + yollar + orta + '</svg><div class="g-aciklama">' + dilimler.map(o =>
       '<div class="g-oge' + (o.r === GRI ? " soluk" : "") + '" data-ad="' + esc(o.ad) + '"' + (o.grup ? ' data-grup="1"' : "") +
-      (o.diger ? ' data-diger="1"' : "") + (o.bos ? ' data-bos="1"' : "") + ' title="' + esc(ipucu(o)) + '"><b style="background:' + o.r + '"></b><span>' + esc(o.ad) +
+      (o.diger ? ' data-diger="1"' : "") + (o.bos ? ' data-bos="1"' : "") + ' title="' + esc(ipucu(o)) + '"><b style="background:' + (o.d ? desenCss(o.d) : o.r) + '"></b><span>' + esc(o.ad) +
       "</span><em>" + sayi(o.v) + " · %" + yuzde(o.v) + "</em></div>").join("") + "</div></div>";
   }
   alan.innerHTML = html;
