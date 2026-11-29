@@ -20,7 +20,20 @@
   /* liste gorunumu: ustte tek satir arama, altinda tablo */
   header { background: var(--ana); color: #fff; padding: 10px 16px; position: sticky; top: 0; z-index: 5; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
   .ara { display: flex; gap: 6px; align-items: center; }
-  h1 { margin: 0 4px 0 0; font-size: 19px; font-weight: 600; white-space: nowrap; letter-spacing: .3px; }
+  h1 { margin: 0 4px 0 0; font-size: 19px; font-weight: 600; white-space: nowrap; letter-spacing: .3px; cursor: pointer; }
+  #hb { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
+  #hb[hidden] { display: none; }
+  #hb .kutu { background: #fff; color: #2b2724; border-radius: 8px; width: min(560px, 94vw); max-height: 92vh; overflow: auto; padding: 16px 18px; box-shadow: 0 10px 40px rgba(0,0,0,.4); font-size: 14px; }
+  #hb h2 { margin: 0 0 4px; font-size: 17px; }
+  #hb .eser-bilgi { color: #6b625c; margin-bottom: 10px; }
+  #hb label { display: block; margin: 9px 0 3px; font-weight: 600; }
+  #hb select, #hb textarea, #hb input { width: 100%; box-sizing: border-box; font: inherit; padding: 6px 8px; border: 1px solid #ccc; border-radius: 5px; }
+  #hb textarea { min-height: 90px; resize: vertical; }
+  #hb .not { color: #6b625c; font-size: 12.5px; margin-top: 10px; }
+  #hb .dugmeler { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  #hb .dugmeler button { font: inherit; padding: 7px 14px; border-radius: 5px; border: 1px solid #ccc; background: #f4f1ee; cursor: pointer; }
+  #hb .dugmeler button.ana { background: var(--ana); color: #fff; border-color: var(--ana); }
+  #zip-bagla.bagli { background: #2e6b3a; color: #fff; }
   #turler { display: flex; gap: 4px; }
   .tur { font: 700 13px "Segoe UI", Tahoma, sans-serif; padding: 8px 11px; border-radius: 6px; border: 0; background: #fff3; color: #fff; cursor: pointer; }
   .tur.aktif { background: #fff; color: var(--ana); }
@@ -149,6 +162,7 @@
     </div>
     <select id="f-nota" title="Notası olan / olmayan eserler"><option value="">Notalı + notasız</option><option value="var">Yalnız notası olanlar</option><option value="yok">Yalnız notası olmayanlar</option></select>
     <button id="temizle" title="Aramayı ve süzgeçleri temizle">Temizle</button>
+    <button id="zip-bagla" title="Bilgisayarınızdaki notalar.zip arşivini bağlayın: notalar oradan gösterilir (zip siteye yüklenmez)" hidden>💾 Zip arşivi bağla</button>
     <button id="harita-ac" title="Dağılım haritası: makam, form, usul kutuları">▦</button>
     <button id="formlar-ac" title="Beste formları (M. Nazmi Özalp, Türk Mûsikîsi Beste Formları)" hidden>📖</button>
   </div>
@@ -711,7 +725,7 @@ function sec(n, gecmis = true) {
   }
   eserGorunumu();
   window.scrollTo(0, 0);
-  istekNo++; bekleyen = null; pdfAlaniTemizle();
+  istekNo++; bekleyen = null; pdfAlaniTemizle(); acikDosya = null;
   document.title = (e[0] === "K" ? e[10][0] + ".pdf" : e[1] || "(adsız)") + " — " + sayfaBasligi;
   const pdfDugmeleri = '<button id="yazdir" title="Notayı yazdır" hidden>🖨 Yazdır</button>' +
     '<a id="pdf-indir" class="blob" download="' + esc(dosyaAdi(e)) + '" title="Notayı PDF olarak indir" hidden>⬇ PDF indir</a>';
@@ -719,8 +733,9 @@ function sec(n, gecmis = true) {
     gufteKapat();
     $("detay").innerHTML = '<div class="ust-satir"><span class="baslik">Kaydı olmayan nota: ' + esc(e[10][0]) + '.pdf</span></div>' +
       '<div class="dugme-satir"><span id="dosyalar"></span><span id="arac">' + kaynakDugmeleri(e) +
-      (CV ? "" : '<button id="kalem-ac">✎ Bilgilerini gir</button>') + pdfDugmeleri + "</span></div>";
+      (CV ? "" : '<button id="kalem-ac">✎ Bilgilerini gir</button>') + pdfDugmeleri + HATA_DUGME + "</span></div>";
     if (!CV) $("kalem-ac").onclick = () => formAc(n);
+    $("hata-ac").onclick = () => hataBildir(e);
     dosyaDugmeleri(e);
     return;
   }
@@ -736,8 +751,9 @@ function sec(n, gecmis = true) {
     '<div class="dugme-satir"><span id="dosyalar"></span><span id="arac">' + (CV && !cvZip ? "" : kaynakDugmeleri(e)) +
     (e.ek && !CV ? '<button id="kalem-ac" title="Eser bilgilerini düzenle">✎ Düzenle</button>' : "") +
     (CV && !guf ? "" : '<button id="gufte-ac" title="' + (guf ? "Güfteyi göster/gizle" : "Güfte ekle") + '">' + (guf ? "♪ Güfte" : "♪ Güfte ekle") +
-    "</button>") + pdfDugmeleri + "</span></div>";
+    "</button>") + pdfDugmeleri + HATA_DUGME + "</span></div>";
   gufteKapat();
+  $("hata-ac").onclick = () => hataBildir(e);
   if (fb) $("detay").querySelector(".fb-ac").onclick = () => formlarAc(fb);
   if (e.ek && !CV) $("kalem-ac").onclick = () => formAc(n);
   if ($("gufte-ac")) $("gufte-ac").onclick = () => (guf ? ($("gufte-panel").hidden ? gufteGoster(n) : gufteKapat()) : gufteFormu(n));
@@ -971,7 +987,7 @@ function dosyaDugmeleri(e) {
     const b = document.createElement("button");
     b.textContent = dosyalar.length > 1 ? (i + 1) + ". dosya" : ad + ".pdf";
     b.title = ad + ".pdf";
-    b.onclick = () => ac(ad, b);
+    b.onclick = () => { acikDosya = ad; ac(ad, b); };
     kutu.appendChild(b);
   });
   const yeni = document.createElement("a"); yeni.textContent = "Yeni sekmede aç ↗"; yeni.target = "_blank";
@@ -979,9 +995,10 @@ function dosyaDugmeleri(e) {
   kutu.appendChild(yeni);
   const k = Math.max(0, dosyalar.indexOf(istenenDosya));  // form panelinden belli bir dosya istendiyse o acilir
   istenenDosya = null;
+  acikDosya = dosyalar[k];
   ac(dosyalar[k], kutu.querySelectorAll("button")[k]);
 }
-let istenenDosya = null;
+let istenenDosya = null, acikDosya = null;
 
 // ---- Notalar notalar.zip icinden okunur: zip acilmaz, yalniz istenen notanin baytlari okunur ----
 let ZIP = null;            // { dosya: File, ic: Map("hicaz0001.pdf" -> [yerel baslik konumu, boy, yontem]) }
@@ -1077,7 +1094,7 @@ async function arsivKur(dosya, tutamac) {
     return;
   }
   if (tutamac) depo("yaz", tutamac).catch(() => {});
-  if (CV) { cvZip = true; cvSerit("bagli", dosya.name); cvYenile(); return; }
+  if (CV) { cvZip = true; cvSerit("bagli", dosya.name); cvYenile(); zipDugmesi(dosya.name); return; }
   $("arsiv").classList.remove("yok");
   $("arsiv-sec").hidden = $("arsiv-baglan").hidden = true;
   arsivDurumu("✓ <b>" + esc(dosya.name) + "</b> bağlı · " + ZIP.ic.size.toLocaleString("tr") + " nota");
@@ -1134,6 +1151,7 @@ $("arsiv-kes").onclick = () => {
   depo("yaz", null).catch(() => {});
   $("arsiv").hidden = true;
   cvYenile();
+  zipDugmesi();
 };
 $("arsiv-kapat").onclick = () => { $("arsiv").hidden = true; };
 $("f-6").addEventListener("input", () => {
@@ -1686,6 +1704,93 @@ async function sayfayaYaz() {
   await w.write(yaz(yaz(metin, "eklemeler", EKLER), "gufteler", GUFTE));
   await w.close();
   depo("yaz", h, "sayfa").catch(() => {});
+}
+
+// ---- Ana sayfa: ustteki baslik her seyi ilk acilis haline dondurur (bagli zip kalir)
+$("liste-gorunum").querySelector("h1").title = "Ana sayfa";
+$("liste-gorunum").querySelector("h1").onclick = () => {
+  if (eserAcik()) listeyiGoster();
+  if ($("hb")) $("hb").hidden = true;
+  if (aktifTur !== "S") turSec("S");
+  kayitsizMod = false; siralama = null;
+  $("ara").value = ""; suzgecler.forEach(s => { s.el.value = ""; listeDoldur(s); });
+  notaKutusuKur(); $("f-nota").value = CV ? "var" : "";
+  basliklariKur(); filtrele();
+  history.replaceState(null, "", location.pathname + location.search);
+  window.scrollTo(0, 0);
+};
+
+// ---- Zip arsivi bagla dugmesi (cevrimici surum; "offline" yazmanin dugmeli hali)
+function zipDugmesi(ad) {
+  const b = $("zip-bagla");
+  b.classList.toggle("bagli", !!cvZip);
+  b.textContent = cvZip ? "✓ Zip bağlı" : "💾 Zip arşivi bağla";
+  b.title = cvZip ? (ad || "notalar.zip") + " bağlı · bağlantıyı kesmek ya da başka zip seçmek için tıklayın"
+    : "Bilgisayarınızdaki notalar.zip arşivini bağlayın: notalar oradan gösterilir (zip siteye yüklenmez)";
+}
+if (CV) {
+  $("zip-bagla").hidden = false;
+  $("zip-bagla").onclick = () => {
+    if (cvZip) {  // bagliyken: seritte "Bagla­ntiyi kes" ve "Baska zip sec"
+      $("arsiv").hidden = !$("arsiv").hidden;
+      $("arsiv-sec").hidden = false; $("arsiv-sec").textContent = "Başka zip seç";
+      return;
+    }
+    if (!window.showOpenFilePicker) { bildir("Zip bağlamak için Edge veya Chrome kullanın.", 6000); return; }
+    cvSerit("sec");
+    $("arsiv-sec").click();
+  };
+}
+
+// ---- Hata bildir: GitHub'da (bariskaraelma/nota-arsivi) onceden doldurulmus bir "issue" acar
+const HATA_DUGME = '<button id="hata-ac" title="Bu eserde gördüğünüz bir hatayı bildirin">⚑ Hata bildir</button>';
+const HATA_TURLERI = ["Nota başka bir eserin", "Makam yanlış", "Besteci / söz yazarı yanlış", "İlk dize (eser adı) yanlış",
+  "Form / usul yanlış", "Nota okunmuyor / sayfa eksik", "Aynı eser iki kez var", "Kaydı olmayan notanın eserini biliyorum", "Diğer"];
+function hataBildir(e) {
+  let p = $("hb");
+  if (!p) {
+    p = document.createElement("div"); p.id = "hb"; p.hidden = true;
+    p.innerHTML = '<div class="kutu"><h2>⚑ Hata bildir</h2><div class="eser-bilgi"></div>' +
+      '<label for="hb-tur">Hata türü</label><select id="hb-tur">' + HATA_TURLERI.map(t => "<option>" + esc(t) + "</option>").join("") + "</select>" +
+      '<label for="hb-aciklama">Açıklama</label><textarea id="hb-aciklama" placeholder="Doğrusu ne olmalı? Biliyorsanız kaynağını da yazın."></textarea>' +
+      '<label for="hb-ad">Adınız (isteğe bağlı)</label><input id="hb-ad" autocomplete="name">' +
+      '<div class="not">Gönder\'e basınca GitHub\'da bildirim sayfası, eserin bilgileri doldurulmuş olarak açılır; orada ' +
+      '"Submit new issue" ile gönderirsiniz (GitHub hesabı gerekir). Bildirim herkese açıktır; kişisel bilgi yazmayın.</div>' +
+      '<div class="dugmeler"><button id="hb-vazgec">Vazgeç</button><button id="hb-gonder" class="ana">GitHub\'da gönder ↗</button></div></div>';
+    document.body.appendChild(p);
+    p.addEventListener("click", ev => { if (ev.target === p) p.hidden = true; });
+    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !p.hidden) { ev.stopPropagation(); p.hidden = true; } }, true);
+    $("hb-vazgec").onclick = () => { p.hidden = true; };
+  }
+  const K = e[0] === "K";
+  const ad = K ? "Kaydı olmayan nota: " + e[10][0] + ".pdf" : (e[1] || "(adsız)");
+  const kunye = K ? [] : [e[4], e[5], e[6], e[2] && "Besteci: " + e[2], e[3] && "Söz: " + e[3]].filter(Boolean);
+  p.querySelector(".eser-bilgi").innerHTML = "<b>" + esc(ad) + "</b>" + (kunye.length ? "<br>" + esc(kunye.join(" · ")) : "") +
+    (acikDosya ? "<br>Açık nota: " + esc(acikDosya) + ".pdf" : "");
+  $("hb-tur").value = K ? HATA_TURLERI[7] : HATA_TURLERI[0];
+  $("hb-aciklama").value = "";
+  p.hidden = false;
+  $("hb-aciklama").focus();
+  $("hb-gonder").onclick = () => {
+    const tur = $("hb-tur").value, aciklama = $("hb-aciklama").value.trim(), kim = $("hb-ad").value.trim();
+    const adres = location.origin + location.pathname + eserAdresi(E.indexOf(e));
+    const govde = [
+      "**Hata türü:** " + tur, "", "**Açıklama:**", aciklama || "(yazılmadı)", "",
+      "---", "", "**Eser:** " + ad,
+      K ? null : "- Tür: " + (e[0] === "H" ? "THM" : "TSM") + " · Makam: " + (e[4] || "-") + " · Form: " + (e[5] || "-") + " · Usul: " + (e[6] || "-"),
+      K ? null : "- Besteci: " + (e[2] || "-") + " · Söz: " + (e[3] || "-") + (e[9] ? " · Rep. " + e[9] : ""),
+      "- Anahtar: `" + (anahtar(e) || "-") + "`",
+      "- Dosyalar: " + (e[10].length ? e[10].map(d => "`" + d + "`").join(", ") : "-"),
+      "- Açık nota: " + (acikDosya ? "`" + acikDosya + "`" : "-") + (CV ? (cvZip ? " (kendi zipinden)" : " (çevrimiçi kaynak)") : " (yerel sayfa)"),
+      "- Sayfa: " + adres,
+      kim ? "- Bildiren: " + kim : null
+    ].filter(x => x !== null).join("\n");
+    const baslik = "[Hata] " + tur + ": " + ad.slice(0, 80);
+    window.open("https://github.com/bariskaraelma/nota-arsivi/issues/new?labels=hata-bildirimi&title=" +
+      encodeURIComponent(baslik) + "&body=" + encodeURIComponent(govde), "_blank", "noopener");
+    p.hidden = true;
+    bildir("GitHub'da açılan sayfada \"Submit new issue\" ile gönderin. Teşekkürler!", 6000);
+  };
 }
 let bildirimZaman;
 function bildir(metin, sure = 3500) {
