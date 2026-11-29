@@ -59,6 +59,8 @@
   #arsiv #arsiv-kapat:hover { color: var(--yazi); }
   table { border-collapse: collapse; width: 100%; }
   th { text-align: left; font-size: 13px; color: var(--soluk); font-weight: 600; padding: 6px 10px; border-bottom: 2px solid var(--cizgi); cursor: pointer; user-select: none; white-space: nowrap; }
+  /* Sutun basliklari kaydirinca ustteki seridin hemen altinda kalir (--ust-boy: seridin yuksekligi, JS olcer) */
+  thead th { position: sticky; top: var(--ust-boy, 0px); z-index: 4; background: #fcfaf7; box-shadow: inset 0 -2px 0 var(--cizgi); }
   th:hover { color: var(--ana); }
   td { padding: 6px 10px; border-bottom: 1px solid var(--cizgi); vertical-align: top; font-size: 14.5px; }
   tr.eser { cursor: pointer; scroll-margin: 120px 0 20px; }
@@ -225,6 +227,14 @@
 // Kayit: [tur, ilkDize, besteci, soz, makam, form, usul, yore, notayaAlan, repNo, dosyalar, (notasi yoksa) beklenen dosya adlari]
 // dosyalar bossa eser Notam katalogunda var ama notasi arsivde yok
 const E = window.ESERLER;
+// Yapiskan sutun basliklari icin ustteki seridin yuksekligi (pencere daralinca serit iki satira inebilir)
+(() => {
+  const h = document.querySelector("#liste-gorunum header");
+  if (!h) return;
+  const olc = () => document.documentElement.style.setProperty("--ust-boy", h.offsetHeight + "px");
+  olc();
+  if (window.ResizeObserver) new ResizeObserver(olc).observe(h); else window.addEventListener("resize", olc);
+})();
 const SAYFA = 300;
 const $ = id => document.getElementById(id);
 
