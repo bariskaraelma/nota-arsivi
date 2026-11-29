@@ -1417,6 +1417,11 @@ const GRAFIK_CSS =
   ".g-pasta{display:flex;gap:24px;padding:10px 16px;align-items:flex-start;flex-wrap:wrap}.g-pasta svg{width:min(460px,90vw);flex:none}" +
   ".g-pasta path{cursor:pointer}.g-pasta path:hover{opacity:.8}.g-aciklama{flex:1;min-width:260px;font-size:13.5px}" +
   ".g-oge{display:flex;gap:8px;align-items:center;padding:3px 6px;cursor:pointer;border-radius:4px}.g-oge:hover{background:#f6efe6}" +
+  ".g-arka{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}" +
+  ".g-pencere{background:#fff;border-radius:8px;width:min(900px,94vw);max-height:88vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.4)}" +
+  ".g-pencere-ust{position:sticky;top:0;background:var(--ana);color:#fff;padding:9px 14px;display:flex;gap:8px;align-items:center;font-size:14px}" +
+  ".g-pencere-ust .g-kapat{margin-left:auto;border:0;border-radius:5px;padding:4px 10px;cursor:pointer;background:#fff3;color:#fff;font:inherit}" +
+  ".g-pencere .g-cubuklar{padding:8px 10px 14px}.g-oge[data-bos]{cursor:pointer}" +
   ".g-oge b{width:14px;height:14px;border-radius:3px;flex:none}.g-oge span{flex:1}.g-oge em{font-style:normal;color:#555}.g-oge.soluk{color:#999}";
 const DESEN_ACI = [45, -45, 0, 90];
 function desen(i) {  // ana renklerden farkli: kaydirilmis ton + iki tonlu cizgi deseni
@@ -1424,6 +1429,16 @@ function desen(i) {  // ana renklerden farkli: kaydirilmis ton + iki tonlu cizgi
   return { ton, aci: DESEN_ACI[Math.floor(i / 2) % 4], a: "hsl(" + ton + ",62%,46%)", b: "hsl(" + ton + ",70%,78%)" };
 }
 const desenCss = d => "repeating-linear-gradient(" + d.aci + "deg," + d.a + " 0 5px," + d.b + " 5px 9px)";
+function digerAc() {
+  if (!harita.digerPencere) return;
+  const arka = document.createElement("div");
+  arka.className = "g-arka";
+  arka.innerHTML = '<div class="g-pencere">' + harita.digerPencere + "</div>";
+  $("harita-alan").appendChild(arka);
+  arka.addEventListener("click", ev => {
+    if (ev.target === arka || ev.target.closest(".g-kapat")) { ev.stopPropagation(); arka.remove(); }
+  });
+}
 function grafikCiz() {
   const alan = $("harita-alan"), tur = aktifTur, ust = harita.ust;
   const adi = (HARITA_ALAN[tur].find(x => x[0] === ust) || [, ""])[1], kucuk = adi.toLocaleLowerCase("tr");
@@ -1451,18 +1466,25 @@ function grafikCiz() {
     if (az.length) ogeler.push({ ad: grupAd, v: azToplam, r: GRI, grup: true });
   }
   const ipucu = o => adi + ": " + o.ad + " — " + sayi(o.v) + " eser (%" + yuzde(o.v) + ")" +
-    (o.grup || o.diger ? "\nİçindekileri görmek için tıklayın" : o.bos ? "" : "\nBu eserleri listele");
+    (o.grup || o.diger || o.bos ? "\nİçindekileri görmek için tıklayın" : o.bos ? "" : "\nBu eserleri listele");
   const tip = $("grafik-tip").value;
   let html = '<div class="g-ust">' + baslik + "</div>";
-  if (tip === "cubuk") {
-    const enb = Math.max(...ogeler.map(o => o.v), 1);
-    html += '<div class="g-cubuklar">' + ogeler.map((o, i) =>
+  const cubuklar = (liste, bas = 0) => {
+    const enb = Math.max(...liste.map(o => o.v), 1);
+    return '<div class="g-cubuklar">' + liste.map((o, i) =>
       '<div class="g-satir' + (o.r === GRI ? " soluk" : "") + '" data-ad="' + esc(o.ad) + '"' + (o.grup ? ' data-grup="1"' : "") +
-      ' title="' + esc(ipucu(o)) + '"><span class="g-no">' + (o.grup ? "" : i + 1) + '</span><span class="g-ad">' + esc(o.ad) + '</span><span class="g-cubuk"><span class="g-iz"><i style="width:' +
+      ' title="' + esc(ipucu(o)) + '"><span class="g-no">' + (o.grup ? "" : bas + i + 1) + '</span><span class="g-ad">' + esc(o.ad) + '</span><span class="g-cubuk"><span class="g-iz"><i style="width:' +
       (100 * o.v / enb) + "%;background:" + (o.d ? desenCss(o.d) : o.r) + '"></i></span><em>' + sayi(o.v) + " · %" + yuzde(o.v) + "</em></span></div>").join("") + "</div>";
+  };
+  harita.digerPencere = null;
+  if (tip === "cubuk") {
+    html += cubuklar(ogeler);
   } else {
     const renkli = ogeler.filter(o => !o.grup), ilk = renkli.slice(0, 15);
     const kalan = ogeler.filter(o => !ilk.includes(o));
+    if (harita.grup && kalan.length)  // grubun icindeki "Diger": tiklaninca pencerede cubuk listesi
+      harita.digerPencere = '<div class="g-pencere-ust"><b>Diğer ' + sayi(kalan.length) + " " + esc(kucuk) + "</b> · " +
+        sayi(kalan.reduce((t, o) => t + o.v, 0)) + ' eser<button class="g-kapat" title="Kapat (Esc)">✕</button></div>' + cubuklar(kalan, ilk.length);
     const dilimler = ilk.slice();
     if (kalan.length) {
       const adet = kalan.reduce((t, o) => t + (o.grup ? az.length : 1), 0);
@@ -1534,7 +1556,12 @@ function haritaAc() {
     document.body.appendChild(p);
     p.querySelector(".kapat").onclick = () => panelKapat(p);
     $("harita-ic").onchange = () => { harita.ic = $("harita-ic").value === "" ? null : +$("harita-ic").value; haritaCiz(); };
-    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !p.hidden) { panelKapat(p); ev.stopImmediatePropagation(); } }, true);
+    document.addEventListener("keydown", ev => {
+      if (ev.key !== "Escape" || p.hidden) return;
+      const pen = p.querySelector(".g-arka");
+      pen ? pen.remove() : panelKapat(p);
+      ev.stopImmediatePropagation();
+    }, true);
     window.addEventListener("resize", () => { if (!p.hidden) haritaCiz(); });
     $("grafik-ac").onclick = () => {
       harita.grafik = !harita.grafik; harita.grup = false;
@@ -1551,7 +1578,7 @@ function haritaAc() {
         if (!g) return;
         if (g.dataset.grup) { harita.grup = true; return grafikCiz(); }
         if (g.dataset.diger) { harita.grup = "diger"; return grafikCiz(); }
-        if (g.dataset.bos) return;
+        if (g.dataset.bos) return digerAc();
         return haritaSuz({ [harita.ust]: g.dataset.ad });
       }
       const hk = ev.target.closest(".hk");
