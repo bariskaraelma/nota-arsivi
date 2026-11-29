@@ -191,12 +191,12 @@
 <script>
 (function () {
   var durum = document.getElementById("arsiv-durum"), kutu = document.getElementById("yukleme"),
-      cubuk = document.getElementById("yukleme-cubuk"), BOY = 23818352;
+      cubuk = document.getElementById("yukleme-cubuk"), BOY = 23818213;
   kutu.hidden = false;
   function yaz(y) { durum.textContent = "Katalog yükleniyor… %" + y; cubuk.style.width = y + "%"; }
   function calistir(metin) { var s = document.createElement("script"); s.textContent = metin; document.body.appendChild(s); }
   yaz(0);
-  fetch("veri.95780db456.js").then(async function (r) {
+  fetch("veri.1a0ff89aa9.js").then(async function (r) {
     if (!r.ok) throw new Error("HTTP " + r.status);
     var okur = r.body.getReader(), parcalar = [], n = 0;
     for (;;) {
@@ -1045,6 +1045,19 @@ async function zipOku(ad) {
 }
 // Zipteki herhangi bir dosya (nota PDF'i ya da .mscx gibi indirilebilir ek)
 async function zipHam(tamAd, tip, Z = ZIP) {
+  try {
+    return await zipHamOku(tamAd, tip, Z);
+  } catch (e) {
+    // Zip bagliyken diskte yeniden yazildiysa (notalar.zip guncellendi) eski dosya referansi okunamaz:
+    // hatirlanan tutamactan dosya yeniden alinir, icindekiler listesi tazelenir, bir kez daha denenir.
+    if (e.name !== "NotReadableError" || !Z.tutamac) throw e;
+    const f = await Z.tutamac.getFile(), yeni = await zipAc(f);
+    Z.dosya = f; Z.ic = yeni.ic;
+    if (Z === ZIP && CV) cvYenile();
+    return zipHamOku(tamAd, tip, Z);
+  }
+}
+async function zipHamOku(tamAd, tip, Z) {
   const k = Z.ic.get(tamAd.toLowerCase());
   if (!k) throw new Error(tamAd + " arşivde bulunamadı.");
   const [yer, boy, yontem] = k;
@@ -1090,6 +1103,7 @@ async function arsivKur(dosya, tutamac) {
   arsivDurumu("Arşiv okunuyor…");
   try {
     ZIP = await zipAc(dosya);
+    ZIP.tutamac = tutamac;
   } catch (e) {
     if (CV) cvSerit("hata", dosya.name);
     else arsivDurumu(e.message, true);
