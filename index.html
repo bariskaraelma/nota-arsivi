@@ -164,7 +164,7 @@
     <button id="temizle" title="Aramayı ve süzgeçleri temizle">Temizle</button>
     <button id="zip-bagla" title="Bilgisayarınızdaki notalar.zip arşivini bağlayın: notalar oradan gösterilir (zip siteye yüklenmez)" hidden>💾 Zip arşivi bağla</button>
     <button id="harita-ac" title="Dağılım haritası: makam, form, usul kutuları">▦</button>
-    <button id="formlar-ac" title="Beste formları (M. Nazmi Özalp, Türk Mûsikîsi Beste Formları)" hidden>📖</button>
+    <button id="formlar-ac" title="Form bilgisi (M. Nazmi Özalp, Türk Mûsikîsi Beste Formları)" hidden>📖</button>
   </div>
 </header>
 <div id="arsiv" class="yok"><span id="arsiv-durum">Katalog yükleniyor…</span><span id="yukleme" hidden><span id="yukleme-cubuk"></span></span>
@@ -710,6 +710,8 @@ function adrestenEser() {
   return n;
 }
 window.addEventListener("popstate", () => {
+  const acik = ["harita", "fbil"].map($).filter(p => p && !p.hidden);
+  if (acik.length) { acik.forEach(p => { p.hidden = true; }); return; }
   const n = adrestenEser();
   if (n >= 0) { listedenGeldi = true; sec(n, false); } else listeyiGoster();
 });
@@ -1351,6 +1353,7 @@ function haritaVerisi(tur, ust, ic) {
   return [...kok.values()].sort((a, b) => b.v - a.v);
 }
 function haritaCiz() {
+  if (harita.grafik) return grafikCiz();
   const p = $("harita"), alan = $("harita-alan");
   const tur = aktifTur, ust = harita.ust, ic = harita.ic;
   const adi = a => (HARITA_ALAN[tur].find(x => x[0] === a) || [, ""])[1];
@@ -1395,10 +1398,100 @@ function haritaCiz() {
   $("harita-bilgi").textContent = (tur === "S" ? "TSM" : "THM") + " · tüm arşiv · " + toplam.toLocaleString("tr") + " eser · " +
     veri.length.toLocaleString("tr") + " " + adi(ust).toLocaleLowerCase("tr") + (ic != null ? " (içinde " + adi(ic).toLocaleLowerCase("tr") + ")" : "");
 }
+// Tam sayfa paneller (harita, form bilgisi): acilinca gecmise bir adim eklenir, tarayicinin Geri tusu kapatir
+function panelGecmis(id) { history.pushState(Object.assign({}, history.state, { panel: id }), "", location.href); }
+function panelKapat(p) {
+  p.hidden = true;
+  if (history.state && history.state.panel === p.id) history.back();
+}
+// ---- Grafik (dagilim haritasinin "Grafik" kipi): cubuk / pasta / halka; esikten az eserliler gri tek grupta
+const GRAFIK_CSS =
+  "#harita.grafik #harita-alan{overflow:auto;background:#fff}#harita .gs{display:none}#harita.grafik .gs{display:inline-flex;gap:6px;align-items:center}#harita.grafik .hs{display:none}" +
+  "#harita .ust input{width:52px;border:0;border-radius:5px;padding:5px 6px;font:inherit}" +
+  ".g-ust{padding:6px 10px;font-size:14px;min-height:8px}.g-ust .g-geri{border:1px solid var(--ana);background:#fff;color:var(--ana);border-radius:5px;padding:4px 10px;cursor:pointer;font:inherit}" +
+  ".g-cubuklar{padding:0 10px 16px}.g-satir{display:flex;align-items:center;gap:8px;padding:2px 4px;cursor:pointer;font-size:13.5px;border-radius:4px}" +
+  ".g-satir:hover{background:#f6efe6}.g-ad{width:220px;flex:none;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".g-cubuk{flex:1;display:flex;align-items:center;gap:6px;min-width:0}.g-cubuk i{display:block;height:16px;border-radius:0 3px 3px 0;min-width:2px}" +
+  ".g-cubuk em{font-style:normal;color:#555;white-space:nowrap;font-size:12.5px}.g-satir.soluk{color:#999}.g-satir.soluk i{opacity:.55}" +
+  ".g-pasta{display:flex;gap:24px;padding:10px 16px;align-items:flex-start;flex-wrap:wrap}.g-pasta svg{width:min(460px,90vw);flex:none}" +
+  ".g-pasta path{cursor:pointer}.g-pasta path:hover{opacity:.8}.g-aciklama{flex:1;min-width:260px;font-size:13.5px}" +
+  ".g-oge{display:flex;gap:8px;align-items:center;padding:3px 6px;cursor:pointer;border-radius:4px}.g-oge:hover{background:#f6efe6}" +
+  ".g-oge b{width:14px;height:14px;border-radius:3px;flex:none}.g-oge span{flex:1}.g-oge em{font-style:normal;color:#555}.g-oge.soluk{color:#999}";
+function grafikCiz() {
+  const alan = $("harita-alan"), tur = aktifTur, ust = harita.ust;
+  const adi = (HARITA_ALAN[tur].find(x => x[0] === ust) || [, ""])[1], kucuk = adi.toLocaleLowerCase("tr");
+  const tum = haritaVerisi(tur, ust, null), toplam = tum.reduce((t, k) => t + k.v, 0);
+  const esik = Math.max(1, +$("grafik-esik").value || HARITA_ESIK);
+  const yuzde = n => (100 * n / toplam).toLocaleString("tr", { maximumFractionDigits: 1 });
+  const sayi = n => n.toLocaleString("tr");
+  const buyuk = tum.filter(k => k.v >= esik), az = tum.filter(k => k.v < esik);
+  const renk = new Map(buyuk.map((k, i) => [k.ad, "hsl(" + HARITA_RENK[i % HARITA_RENK.length] + ",58%,52%)"]));
+  const GRI = "#b9b4ae", azToplam = az.reduce((t, k) => t + k.v, 0);
+  const grupAd = esik + "'den az eserli " + sayi(az.length) + " " + kucuk;
+  let ogeler, baslik = "";
+  if (harita.grup === "diger") {  // pastadaki "Diger" dilimi: ilk 15'ten sonrakilerin hepsi
+    const geri = tum.slice(15);
+    ogeler = geri.map(k => ({ ad: k.ad, v: k.v, r: renk.get(k.ad) || GRI }));
+    baslik = '<button class="g-geri">← Tüm ' + esc(kucuk) + "</button> <b>İlk 15 dışındaki " + sayi(geri.length) + " " + esc(kucuk) + "</b> · " +
+      sayi(geri.reduce((t, k) => t + k.v, 0)) + " eser";
+  } else if (harita.grup && az.length) {
+    ogeler = az.map(k => ({ ad: k.ad, v: k.v, r: GRI }));
+    baslik = '<button class="g-geri">← Tüm ' + esc(kucuk) + "</button> <b>" + esc(grupAd) + "</b> · " + sayi(azToplam) + " eser";
+  } else {
+    harita.grup = false;
+    ogeler = buyuk.map(k => ({ ad: k.ad, v: k.v, r: renk.get(k.ad) }));
+    if (az.length) ogeler.push({ ad: grupAd, v: azToplam, r: GRI, grup: true });
+  }
+  const ipucu = o => adi + ": " + o.ad + " — " + sayi(o.v) + " eser (%" + yuzde(o.v) + ")" +
+    (o.grup || o.diger ? "\nİçindekileri görmek için tıklayın" : o.bos ? "" : "\nBu eserleri listele");
+  const tip = $("grafik-tip").value;
+  let html = '<div class="g-ust">' + baslik + "</div>";
+  if (tip === "cubuk") {
+    const enb = Math.max(...ogeler.map(o => o.v), 1);
+    html += '<div class="g-cubuklar">' + ogeler.map(o =>
+      '<div class="g-satir' + (o.r === GRI ? " soluk" : "") + '" data-ad="' + esc(o.ad) + '"' + (o.grup ? ' data-grup="1"' : "") +
+      ' title="' + esc(ipucu(o)) + '"><span class="g-ad">' + esc(o.ad) + '</span><span class="g-cubuk"><i style="width:' +
+      (100 * o.v / enb) + "%;background:" + o.r + '"></i><em>' + sayi(o.v) + " · %" + yuzde(o.v) + "</em></span></div>").join("") + "</div>";
+  } else {
+    const renkli = ogeler.filter(o => !o.grup), ilk = renkli.slice(0, 15);
+    const kalan = ogeler.filter(o => !ilk.includes(o));
+    const dilimler = ilk.slice();
+    if (kalan.length) {
+      const adet = kalan.reduce((t, o) => t + (o.grup ? az.length : 1), 0);
+      dilimler.push({ ad: "Diğer " + sayi(adet) + " " + kucuk, v: kalan.reduce((t, o) => t + o.v, 0), r: GRI,
+                      diger: !harita.grup, bos: !!harita.grup });
+    }
+    const tv = dilimler.reduce((t, o) => t + o.v, 0), R = 200, r0 = tip === "halka" ? 110 : 0;
+    const nokta = (yar, ac) => (230 + yar * Math.cos(ac)).toFixed(2) + " " + (230 + yar * Math.sin(ac)).toFixed(2);
+    let a = -Math.PI / 2;
+    const yollar = dilimler.map(o => {
+      const b = a + 2 * Math.PI * o.v / tv, yay = b - a > Math.PI ? 1 : 0;
+      let d;
+      if (dilimler.length === 1) d = "M " + nokta(R, 0) + " A " + R + " " + R + " 0 1 1 " + nokta(R, Math.PI) + " A " + R + " " + R + " 0 1 1 " + nokta(R, 0) + " Z";
+      else d = "M " + nokta(r0, a) + " L " + nokta(R, a) + " A " + R + " " + R + " 0 " + yay + " 1 " + nokta(R, b) +
+        (r0 ? " L " + nokta(r0, b) + " A " + r0 + " " + r0 + " 0 " + yay + " 0 " + nokta(r0, a) : " L 230 230") + " Z";
+      a = b;
+      return '<path d="' + d + '" fill="' + o.r + '" stroke="#fff" stroke-width="1.5" data-ad="' + esc(o.ad) + '"' +
+        (o.grup ? ' data-grup="1"' : "") + (o.diger ? ' data-diger="1"' : "") + (o.bos ? ' data-bos="1"' : "") + "><title>" + esc(ipucu(o)) + "</title></path>";
+    }).join("");
+    const orta = r0 ? '<text x="230" y="226" text-anchor="middle" font-size="28" font-weight="700" fill="#333">' + sayi(tv) +
+      '</text><text x="230" y="252" text-anchor="middle" font-size="15" fill="#777">eser</text>' : "";
+    html += '<div class="g-pasta"><svg viewBox="0 0 460 460">' + yollar + orta + '</svg><div class="g-aciklama">' + dilimler.map(o =>
+      '<div class="g-oge' + (o.r === GRI ? " soluk" : "") + '" data-ad="' + esc(o.ad) + '"' + (o.grup ? ' data-grup="1"' : "") +
+      (o.diger ? ' data-diger="1"' : "") + (o.bos ? ' data-bos="1"' : "") + ' title="' + esc(ipucu(o)) + '"><b style="background:' + o.r + '"></b><span>' + esc(o.ad) +
+      "</span><em>" + sayi(o.v) + " · %" + yuzde(o.v) + "</em></div>").join("") + "</div></div>";
+  }
+  alan.innerHTML = html;
+  const geri = alan.querySelector(".g-geri");
+  if (geri) geri.onclick = ev => { ev.stopPropagation(); harita.grup = false; grafikCiz(); };
+  $("harita-bilgi").textContent = (tur === "S" ? "TSM" : "THM") + " · " + sayi(toplam) + " eser · " + sayi(tum.length) + " " + kucuk +
+    " (" + sayi(buyuk.length) + " tanesinin " + esik + " ve üstü eseri var)";
+}
 function haritaSuz(degerler) {  // {alan: deger}: arama ve suzgecler temizlenir, bu degerler yazilir
   $("ara").value = "";
   suzgecler.forEach(s => { s.el.value = degerler[s.alan] || ""; s.dolu = null; listeDoldur(s); });
-  if ($("harita")) $("harita").hidden = true;
+  if ($("harita") && !$("harita").hidden) $("harita").hidden = true;
+  if (history.state && history.state.panel) history.replaceState(Object.assign({}, history.state, { panel: null }), "", location.href);
   if (eserAcik()) listeyiGoster();
   filtrele();
 }
@@ -1406,8 +1499,8 @@ function haritaAc() {
   let p = $("harita");
   if (!p) {
     const st = document.createElement("style");
-    st.textContent = "#harita{position:fixed;inset:2%;z-index:50;background:#fff;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.4);display:flex;flex-direction:column}" +
-      "#harita .ust{display:flex;gap:6px;align-items:center;padding:8px 12px;background:var(--ana);color:#fff;border-radius:8px 8px 0 0;flex-wrap:wrap;font-size:14px}" +
+    st.textContent = "#harita{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column}" +
+      "#harita .ust{display:flex;gap:6px;align-items:center;padding:8px 12px;background:var(--ana);color:#fff;flex-wrap:wrap;font-size:14px}" +
       "#harita .ust button,#harita .ust select{border:0;border-radius:5px;padding:6px 10px;cursor:pointer;background:#fff3;color:#fff;font:inherit}" +
       "#harita .ust select option{color:#000}#harita .ust button.aktif{background:#fff;color:var(--ana);font-weight:700}" +
       "#harita .ust .bilgi{opacity:.85;margin-left:8px}#harita .ust .kapat{margin-left:auto}" +
@@ -1416,19 +1509,41 @@ function haritaAc() {
       "#harita .hb{position:absolute;left:3px;top:1px;right:3px;font:600 12px 'Segoe UI',sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
       "#harita .hi{position:absolute;box-sizing:border-box;border:1px solid rgba(0,0,0,.35);overflow:hidden}" +
       "#harita .hi span{position:absolute;left:3px;top:1px;right:2px;font:11px 'Segoe UI',sans-serif;color:#000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 3px #fff8}" +
-      "#harita .hk:hover{outline:2px solid #fff;z-index:2}#harita .hi:hover{outline:2px solid #ff0;z-index:3}";
+      "#harita .hk:hover{outline:2px solid #fff;z-index:2}#harita .hi:hover{outline:2px solid #ff0;z-index:3}" + GRAFIK_CSS;
     document.head.appendChild(st);
     p = document.createElement("div");
     p.id = "harita"; p.hidden = true;
     p.innerHTML = '<div class="ust"><b>Dağılım haritası</b><span id="harita-sekme"></span>' +
-      '<label>İçinde: <select id="harita-ic"></select></label><span class="bilgi" id="harita-bilgi"></span>' +
+      '<label class="hs">İçinde: <select id="harita-ic"></select></label>' +
+      '<button id="grafik-ac" title="Grafik: çubuk, pasta, halka">📊 Grafik</button>' +
+      '<span class="gs"><select id="grafik-tip" title="Grafik türü"><option value="cubuk">Çubuk</option><option value="pasta">Pasta</option>' +
+      '<option value="halka">Halka</option></select><label title="Bundan az eseri olanlar gri tek grupta toplanır">Eşik: ' +
+      '<input id="grafik-esik" type="number" min="1" value="' + HARITA_ESIK + '"></label></span>' +
+      '<span class="bilgi" id="harita-bilgi"></span>' +
       '<button class="kapat" title="Kapat (Esc)">✕</button></div><div id="harita-alan"></div>';
     document.body.appendChild(p);
-    p.querySelector(".kapat").onclick = () => { p.hidden = true; };
+    p.querySelector(".kapat").onclick = () => panelKapat(p);
     $("harita-ic").onchange = () => { harita.ic = $("harita-ic").value === "" ? null : +$("harita-ic").value; haritaCiz(); };
-    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !p.hidden) p.hidden = true; });
+    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !p.hidden) { panelKapat(p); ev.stopImmediatePropagation(); } }, true);
     window.addEventListener("resize", () => { if (!p.hidden) haritaCiz(); });
+    $("grafik-ac").onclick = () => {
+      harita.grafik = !harita.grafik; harita.grup = false;
+      p.classList.toggle("grafik", harita.grafik);
+      $("grafik-ac").classList.toggle("aktif", harita.grafik);
+      $("grafik-ac").textContent = harita.grafik ? "▦ Harita" : "📊 Grafik";
+      haritaCiz();
+    };
+    $("grafik-tip").onchange = () => haritaCiz();
+    $("grafik-esik").onchange = () => { harita.grup = false; haritaCiz(); };
     $("harita-alan").addEventListener("click", ev => {
+      if (harita.grafik) {
+        const g = ev.target.closest("[data-ad]");
+        if (!g) return;
+        if (g.dataset.grup) { harita.grup = true; return grafikCiz(); }
+        if (g.dataset.diger) { harita.grup = "diger"; return grafikCiz(); }
+        if (g.dataset.bos) return;
+        return haritaSuz({ [harita.ust]: g.dataset.ad });
+      }
       const hk = ev.target.closest(".hk");
       if (!hk) return;
       const g = ev.target.closest(".hi[data-g]");
@@ -1446,12 +1561,13 @@ function haritaAc() {
     $("harita-sekme").querySelectorAll("button").forEach(b => b.onclick = () => {
       harita.ust = +b.dataset.a;
       if (harita.ic === harita.ust) harita.ic = alanlar.find(a => a[0] !== harita.ust)[0];
-      sekmeKur(); haritaCiz();
+      harita.grup = false; sekmeKur(); haritaCiz();
     });
     $("harita-ic").innerHTML = '<option value="">— bölme yok —</option>' + alanlar.filter(a => a[0] !== harita.ust)
       .map(([a, ad]) => '<option value="' + a + '"' + (a === harita.ic ? " selected" : "") + ">" + ad + "</option>").join("");
   };
   sekmeKur();
+  if (p.hidden) panelGecmis("harita");
   p.hidden = false;
   haritaCiz();
 }
@@ -1482,8 +1598,8 @@ function formlarAc(secilen) {
   let p = $("fbil");
   if (!p) {
     const st = document.createElement("style");
-    st.textContent = "#fbil{position:fixed;inset:4% 6%;z-index:50;background:#fffdf8;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.4);display:flex;flex-direction:column;font-size:14.5px}" +
-      "#fbil .ust{display:flex;gap:10px;align-items:center;padding:9px 14px;background:var(--ana);color:#fff;border-radius:8px 8px 0 0}" +
+    st.textContent = "#fbil{position:fixed;inset:0;z-index:50;background:#fffdf8;display:flex;flex-direction:column;font-size:14.5px}" +
+      "#fbil .ust{display:flex;gap:10px;align-items:center;padding:9px 14px;background:var(--ana);color:#fff}" +
       "#fbil .ust .bilgi{opacity:.85;font-size:13px}#fbil .ust .kapat{margin-left:auto;border:0;border-radius:5px;padding:5px 10px;cursor:pointer;background:#fff3;color:#fff;font:inherit}" +
       "#fbil .ic{display:flex;flex:1;min-height:0}#fbil nav{width:240px;flex:none;overflow:auto;border-right:1px solid var(--cizgi);padding:6px 0 12px;font-size:13.5px}" +
       "#fbil nav .bb{font-weight:700;color:var(--ana);padding:9px 12px 2px;cursor:pointer}#fbil nav a{display:flex;gap:6px;justify-content:space-between;padding:2px 12px 2px 22px;cursor:pointer;color:inherit;text-decoration:none}" +
@@ -1498,12 +1614,12 @@ function formlarAc(secilen) {
     document.head.appendChild(st);
     p = document.createElement("div");
     p.id = "fbil"; p.hidden = true;
-    p.innerHTML = '<div class="ust"><b>📖 Beste formları</b><span class="bilgi">M. Nazmi Özalp, Türk Mûsikîsi Beste Formları (TRT, 1992)</span>' +
+    p.innerHTML = '<div class="ust"><b>📖 Form bilgisi</b><span class="bilgi">M. Nazmi Özalp, Türk Mûsikîsi Beste Formları (TRT, 1992)</span>' +
       '<button class="kapat" title="Kapat (Esc)">✕</button></div><div class="ic"><nav></nav><article></article></div>';
     document.body.appendChild(p);
-    p.querySelector(".kapat").onclick = () => { p.hidden = true; };
+    p.querySelector(".kapat").onclick = () => panelKapat(p);
     // Esc yalniz paneli kapatir (eser acikken listeye donmesin)
-    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !p.hidden) { p.hidden = true; ev.stopImmediatePropagation(); } }, true);
+    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !p.hidden) { panelKapat(p); ev.stopImmediatePropagation(); } }, true);
     p.addEventListener("click", ev => {
       const t = ev.target.closest("[data-f], [data-b], [data-listele], [data-dosya]");
       if (!t) return;
@@ -1565,6 +1681,7 @@ function formlarAc(secilen) {
     '<div class="bb" data-b="' + bi + '">' + esc(b.ad) + "</div>" + FB.formlar.map((f, fi) => f.bolum !== b.ad ? "" :
       '<a data-f="' + fi + '"><span>' + esc(f.ad) + "</span>" + (say.has(fi) ? "<small>" +
         [...say.get(fi).values()].reduce((t, n) => t + n, 0).toLocaleString("tr") + "</small>" : "") + "</a>").join("")).join("");
+  if (p.hidden) panelGecmis("fbil");
   p.hidden = false;
   const i = secilen ? FB.formlar.indexOf(secilen) : -1;
   i >= 0 ? goster(i) : goster(null, -1);
