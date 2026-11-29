@@ -1410,7 +1410,7 @@ const GRAFIK_CSS =
   "#harita .ust input{width:52px;border:0;border-radius:5px;padding:5px 6px;font:inherit}" +
   ".g-ust{padding:6px 10px;font-size:14px;min-height:8px}.g-ust .g-geri{border:1px solid var(--ana);background:#fff;color:var(--ana);border-radius:5px;padding:4px 10px;cursor:pointer;font:inherit}" +
   ".g-cubuklar{padding:0 10px 16px}.g-satir{display:flex;align-items:center;gap:8px;padding:2px 4px;cursor:pointer;font-size:13.5px;border-radius:4px}" +
-  ".g-satir:hover{background:#f6efe6}.g-ad{width:220px;flex:none;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  ".g-satir:hover{background:#f6efe6}.g-no{width:34px;flex:none;text-align:right;color:#999;font-size:12px}.g-ad{width:220px;flex:none;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
   ".g-cubuk{flex:1;display:flex;align-items:center;gap:8px;min-width:0}.g-iz{flex:1;min-width:0}" +
   ".g-iz i{display:block;height:16px;border-radius:0 3px 3px 0;min-width:2px}" +
   ".g-cubuk em{flex:none;width:118px;font-style:normal;color:#555;white-space:nowrap;font-size:12.5px}.g-satir.soluk{color:#999}.g-satir.soluk i{opacity:.55}" +
@@ -1449,9 +1449,9 @@ function grafikCiz() {
   let html = '<div class="g-ust">' + baslik + "</div>";
   if (tip === "cubuk") {
     const enb = Math.max(...ogeler.map(o => o.v), 1);
-    html += '<div class="g-cubuklar">' + ogeler.map(o =>
+    html += '<div class="g-cubuklar">' + ogeler.map((o, i) =>
       '<div class="g-satir' + (o.r === GRI ? " soluk" : "") + '" data-ad="' + esc(o.ad) + '"' + (o.grup ? ' data-grup="1"' : "") +
-      ' title="' + esc(ipucu(o)) + '"><span class="g-ad">' + esc(o.ad) + '</span><span class="g-cubuk"><span class="g-iz"><i style="width:' +
+      ' title="' + esc(ipucu(o)) + '"><span class="g-no">' + (o.grup ? "" : i + 1) + '</span><span class="g-ad">' + esc(o.ad) + '</span><span class="g-cubuk"><span class="g-iz"><i style="width:' +
       (100 * o.v / enb) + "%;background:" + o.r + '"></i></span><em>' + sayi(o.v) + " · %" + yuzde(o.v) + "</em></span></div>").join("") + "</div>";
   } else {
     const renkli = ogeler.filter(o => !o.grup), ilk = renkli.slice(0, 15);
