@@ -60,7 +60,22 @@
   table { border-collapse: collapse; width: 100%; }
   th { text-align: left; font-size: 13px; color: var(--soluk); font-weight: 600; padding: 6px 10px; border-bottom: 2px solid var(--cizgi); cursor: pointer; user-select: none; white-space: nowrap; }
   /* Sutun basliklari kaydirinca ustteki seridin hemen altinda kalir (--ust-boy: seridin yuksekligi, JS olcer) */
-  thead th { position: sticky; top: var(--ust-boy, 0px); z-index: 4; background: #fcfaf7; box-shadow: inset 0 -2px 0 var(--cizgi); }
+  thead th { position: sticky; top: calc(var(--ust-boy, 0px) + var(--harf-boy, 0px)); z-index: 4; background: #fcfaf7; box-shadow: inset 0 -2px 0 var(--cizgi); }
+  /* A-Z harf cubugu: sutun basliklarinin ustunde, o da kaydirinca kalir */
+  #harfler { position: sticky; top: var(--ust-boy, 0px); z-index: 4; background: #fcfaf7; padding: 5px 12px 4px; border-bottom: 1px solid var(--cizgi); }
+  #harfler .satir { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+  #harfler .etk { font-size: 12.5px; color: var(--soluk); margin-right: 6px; }
+  #harfler .harf { font: 600 13px "Segoe UI", Tahoma, sans-serif; min-width: 26px; padding: 3px 0; border: 1px solid var(--cizgi); border-radius: 4px; background: #fff; color: var(--ana); cursor: pointer; }
+  #harfler .harf:hover { background: var(--acik); }
+  #harfler .harf.aktif { background: var(--ana); color: #fff; border-color: var(--ana); }
+  #harfler .harf:disabled { color: #cfc6bb; cursor: default; background: #fff; }
+  #harfler .harf-sil { font-size: 12.5px; margin-left: 6px; }
+  #harfler .adlar { margin-top: 5px; gap: 4px 6px; max-height: 30vh; overflow-y: auto; }
+  #harfler .adlar:empty { display: none; }
+  #harfler .ad { font: 13px "Segoe UI", Tahoma, sans-serif; padding: 2px 9px; border: 1px solid #d8c7b2; border-radius: 12px; background: var(--acik); color: var(--yazi); cursor: pointer; }
+  #harfler .ad small { color: var(--soluk); margin-left: 3px; }
+  #harfler .ad:hover { border-color: var(--ana); }
+  #harfler .ad.aktif { background: var(--sari); border-color: var(--ana); }
   th:hover { color: var(--ana); }
   td { padding: 6px 10px; border-bottom: 1px solid var(--cizgi); vertical-align: top; font-size: 14.5px; }
   tr.eser { cursor: pointer; scroll-margin: 120px 0 20px; }
@@ -174,6 +189,7 @@
   <button id="arsiv-kes" hidden>Bağlantıyı kes</button><button id="arsiv-kapat" title="Kapat" hidden>✕</button>
   <input type="file" id="arsiv-dosya" accept=".zip" hidden></div>
 <div id="durum"><span id="sayi"></span><span class="bosluk"></span><button id="kayitsiz" class="baglanti"></button></div>
+<div id="harfler"><div class="satir" id="harf-satir"></div><div class="satir adlar" id="harf-adlar"></div></div>
 <table>
   <thead><tr id="basliklar"></tr></thead>
   <tbody id="liste"></tbody>
@@ -231,9 +247,13 @@ const E = window.ESERLER;
 (() => {
   const h = document.querySelector("#liste-gorunum header");
   if (!h) return;
-  const olc = () => document.documentElement.style.setProperty("--ust-boy", h.offsetHeight + "px");
+  const hb = document.getElementById("harfler");
+  const olc = () => {
+    document.documentElement.style.setProperty("--ust-boy", h.offsetHeight + "px");
+    if (hb) document.documentElement.style.setProperty("--harf-boy", hb.offsetHeight + "px");
+  };
   olc();
-  if (window.ResizeObserver) new ResizeObserver(olc).observe(h); else window.addEventListener("resize", olc);
+  if (window.ResizeObserver) { const ro = new ResizeObserver(olc); ro.observe(h); if (hb) ro.observe(hb); } else window.addEventListener("resize", olc);
 })();
 const SAYFA = 300;
 const $ = id => document.getElementById(id);
@@ -547,6 +567,41 @@ function isaretle(metin, kelimeler) {
 }
 let vurgu = [];  // listede isaretlenecek kelimeler
 
+// A-Z harf cubugu: harfe basinca o harfle baslayan makamlar (THM'de yoreler) listelenir ve liste onlara suzulur;
+// alttaki ad dugmesine basinca makam suzgecine o makam yazilir. Ayni harfe yeniden basmak harfi kaldirir.
+const HARF_ALAN = { S: 4, H: 7 }, HARF_AD = { S: "Makam", H: "Yöre" };
+const ALFABE = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ".split("");
+let harfSecili = "";
+function basHarf(d) { const c = (d || "").trim().charAt(0); return c ? c.toLocaleUpperCase("tr") : ""; }
+function harfSuzgeci() { return suzgecler.find(s => s.alan === HARF_ALAN[aktifTur]); }
+function harfleriCiz() {
+  const s = harfSuzgeci();
+  if (!s || !s.secenekler) return;
+  const var_ = new Set(s.secenekler.map(([d]) => basHarf(d)));
+  $("harf-satir").innerHTML = '<span class="etk">' + HARF_AD[aktifTur] + ":</span>" +
+    ALFABE.filter(h => var_.has(h) || "ĞJ".indexOf(h) < 0).map(h =>
+      '<button class="harf' + (h === harfSecili ? " aktif" : "") + '" data-h="' + h + '"' +
+      (var_.has(h) && !kayitsizMod ? "" : " disabled") + ' title="' + h + ' harfiyle başlayan ' + HARF_AD[aktifTur].toLocaleLowerCase("tr") + 'lar">' + h + "</button>").join("") +
+    (harfSecili ? '<button class="baglanti harf-sil" data-h="">harfi kaldır ✕</button>' : "");
+  const secili = s.el.value.trim();
+  $("harf-adlar").innerHTML = harfSecili && !kayitsizMod ? s.secenekler.filter(([d]) => basHarf(d) === harfSecili).map(([d, n]) =>
+    '<button class="ad' + (d === secili ? " aktif" : "") + '" data-ad="' + esc(d) + '">' + esc(d) + "<small>" + n.toLocaleString("tr") + "</small></button>").join("") : "";
+}
+$("harfler").addEventListener("click", ev => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  const s = harfSuzgeci();
+  if (b.dataset.h !== undefined) {
+    const yeni = b.dataset.h === harfSecili ? "" : b.dataset.h;
+    // harf degisince makam kutusundaki baska harfli secim kalkar
+    if (s && s.el.value && basHarf(s.el.value) !== yeni) { s.el.value = ""; s.dolu = null; listeDoldur(s); }
+    harfSecili = yeni;
+  } else if (b.dataset.ad !== undefined && s) {
+    s.el.value = s.el.value.trim() === b.dataset.ad ? "" : b.dataset.ad; s.dolu = null; listeDoldur(s);
+  } else return;
+  filtrele();
+});
+
 function filtrele() {
   const nota = $("f-nota").value, q = kelimeli($("ara").value).trim();
   $("f-nota").classList.toggle("dolu", !!nota);
@@ -564,6 +619,7 @@ function filtrele() {
     if (nota.startsWith("k:") && !kaynaklari(i).has(nota.slice(2))) return false;
     if (nota === "adtutmaz" && !AD_TUTMAZ.has(e[9])) return false;
     for (const [a, v] of sec) if (!alanDegerleri(e, a).some(d => v.has(d))) return false;
+    if (harfSecili && !kayitsizMod && !alanDegerleri(e, HARF_ALAN[aktifTur]).some(d => basHarf(d) === harfSecili)) return false;
     return metinUyar(i);
   });
   // Ayni arama oteki turde de sonuc veriyorsa haber ver
@@ -597,6 +653,7 @@ function filtrele() {
   const kSayi = E.reduce((n, e) => n + (e[0] === "K" && grup(e) === aktifTur), 0);
   $("kayitsiz").textContent = kayitsizMod ? "← Kataloğa dön" : "Kaydı olmayan notalar (" + kSayi.toLocaleString("tr") + ")";
   for (const s of suzgecler) s.el.disabled = kayitsizMod;
+  harfleriCiz();
   if (!eserAcik() && !new URLSearchParams(location.hash.slice(1)).has("eser")) history.replaceState(null, "", listeAdresi());
   $("liste").innerHTML = ""; gosterilen = 0; secili = -1;
   dahaGoster();
@@ -1544,7 +1601,7 @@ function grafikCiz() {
     " (" + sayi(buyuk.length) + " tanesinin " + esik + " ve üstü eseri var)";
 }
 function haritaSuz(degerler) {  // {alan: deger}: arama ve suzgecler temizlenir, bu degerler yazilir
-  $("ara").value = "";
+  $("ara").value = ""; harfSecili = "";
   suzgecler.forEach(s => { s.el.value = degerler[s.alan] || ""; s.dolu = null; listeDoldur(s); });
   if ($("harita") && !$("harita").hidden) $("harita").hidden = true;
   if (history.state && history.state.panel) history.replaceState(Object.assign({}, history.state, { panel: null }), "", location.href);
@@ -1977,7 +2034,7 @@ function bildir(metin, sure = 3500) {
 }
 
 function turSec(t) {
-  aktifTur = t; kayitsizMod = false; siralama = null;
+  aktifTur = t; kayitsizMod = false; siralama = null; harfSecili = "";
   document.querySelectorAll(".tur").forEach(b => b.classList.toggle("aktif", b.dataset.tur === t));
   $("ara").placeholder = t === "S" ? "Eser adı, besteci, söz yazarı, makam…" : "Türkü adı, yöre, kaynak kişi, derleyen…";
   suzgecKur(true);
@@ -2037,7 +2094,7 @@ $("basliklar").addEventListener("click", ev => {
   if (siralama !== s) { siralama = s; artan = true; } else if (artan) artan = false; else siralama = null;
   basliklariKur(); filtrele();
 });
-$("temizle").onclick = () => { $("ara").value = ""; suzgecler.forEach(s => { s.el.value = ""; listeDoldur(s); }); $("f-nota").value = CV ? "var" : ""; filtrele(); $("ara").focus(); };
+$("temizle").onclick = () => { $("ara").value = ""; harfSecili = ""; suzgecler.forEach(s => { s.el.value = ""; listeDoldur(s); }); $("f-nota").value = CV ? "var" : ""; filtrele(); $("ara").focus(); };
 if (CV) {  // cevrimici: zip yok, kalem/kayit yok; varsayilan olarak yalniz cevrimici notasi olan eserler
   $("arsiv").hidden = true; $("kayitsiz").hidden = true;
   (async () => {  // bu tarayicida daha once zip secildiyse: "Arsive baglan" seridi (izin varsa dogrudan baglanir)
