@@ -65,11 +65,12 @@
   #harfler { position: sticky; top: var(--ust-boy, 0px); z-index: 4; background: #fcfaf7; padding: 5px 12px 4px; border-bottom: 1px solid var(--cizgi); }
   #harfler .satir { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
   #harfler .etk { font-size: 12.5px; color: var(--soluk); margin-right: 6px; }
-  #harfler .harf { font: 600 13px "Segoe UI", Tahoma, sans-serif; min-width: 26px; padding: 3px 0; border: 1px solid var(--cizgi); border-radius: 4px; background: #fff; color: var(--ana); cursor: pointer; }
+  #harf-satir { flex-wrap: nowrap; }
+  #harfler .harf { flex: 1 1 0; min-width: 0; font: 600 13px "Segoe UI", Tahoma, sans-serif; padding: 3px 0; border: 1px solid var(--cizgi); border-radius: 4px; background: #fff; color: var(--ana); cursor: pointer; }
   #harfler .harf:hover { background: var(--acik); }
   #harfler .harf.aktif { background: var(--ana); color: #fff; border-color: var(--ana); }
   #harfler .harf:disabled { color: #cfc6bb; cursor: default; background: #fff; }
-  #harfler .harf-sil { font-size: 12.5px; margin-left: 6px; }
+  #harfler .harf-sil { font-size: 12.5px; margin-left: 6px; white-space: nowrap; }
   #harfler .adlar { margin-top: 5px; gap: 4px 6px; max-height: 30vh; overflow-y: auto; }
   #harfler .adlar:empty { display: none; }
   #harfler .ad { font: 13px "Segoe UI", Tahoma, sans-serif; padding: 2px 9px; border: 1px solid #d8c7b2; border-radius: 12px; background: var(--acik); color: var(--yazi); cursor: pointer; }
@@ -572,14 +573,14 @@ let vurgu = [];  // listede isaretlenecek kelimeler
 const HARF_ALAN = { S: 4, H: 7 }, HARF_AD = { S: "Makam", H: "Yöre" };
 const ALFABE = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ".split("");
 let harfSecili = "";
-function basHarf(d) { const c = (d || "").trim().charAt(0); return c ? c.toLocaleUpperCase("tr") : ""; }
+function basHarf(d) { const c = (d || "").trim().charAt(0).toLocaleUpperCase("tr"); return ({ "Â": "A", "Î": "İ", "Û": "U" })[c] || c; }
 function harfSuzgeci() { return suzgecler.find(s => s.alan === HARF_ALAN[aktifTur]); }
 function harfleriCiz() {
   const s = harfSuzgeci();
   if (!s || !s.secenekler) return;
   const var_ = new Set(s.secenekler.map(([d]) => basHarf(d)));
   $("harf-satir").innerHTML = '<span class="etk">' + HARF_AD[aktifTur] + ":</span>" +
-    ALFABE.filter(h => var_.has(h) || "ĞJ".indexOf(h) < 0).map(h =>
+    ALFABE.filter(h => var_.has(h)).map(h =>
       '<button class="harf' + (h === harfSecili ? " aktif" : "") + '" data-h="' + h + '"' +
       (var_.has(h) && !kayitsizMod ? "" : " disabled") + ' title="' + h + ' harfiyle başlayan ' + HARF_AD[aktifTur].toLocaleLowerCase("tr") + 'lar">' + h + "</button>").join("") +
     (harfSecili ? '<button class="baglanti harf-sil" data-h="">harfi kaldır ✕</button>' : "");
