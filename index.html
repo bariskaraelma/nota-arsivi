@@ -73,10 +73,11 @@
   #harfler .harf-sil { font-size: 12.5px; margin-left: 6px; white-space: nowrap; }
   #harfler .adlar { margin-top: 5px; gap: 4px 6px; max-height: 30vh; overflow-y: auto; }
   #harfler .adlar:empty { display: none; }
-  #harfler .ad { font: 13px "Segoe UI", Tahoma, sans-serif; padding: 2px 9px; border: 1px solid #d8c7b2; border-radius: 12px; background: var(--acik); color: var(--yazi); cursor: pointer; }
+  #harfler .ad { font: 13px "Segoe UI", Tahoma, sans-serif; padding: 2px 9px; border: 1px solid #ddd6cd; border-radius: 12px; background: #fff; color: var(--yazi); cursor: pointer; }
+  #harfler .ad.cok { font-weight: 600; }
   #harfler .ad small { color: var(--soluk); margin-left: 3px; }
   #harfler .ad:hover { border-color: var(--ana); }
-  #harfler .ad.aktif { background: var(--sari); border-color: var(--ana); }
+  #harfler .ad.aktif { outline: 2px solid var(--ana); outline-offset: 1px; }
   th:hover { color: var(--ana); }
   td { padding: 6px 10px; border-bottom: 1px solid var(--cizgi); vertical-align: top; font-size: 14.5px; }
   tr.eser { cursor: pointer; scroll-margin: 120px 0 20px; }
@@ -573,6 +574,9 @@ let vurgu = [];  // listede isaretlenecek kelimeler
 const HARF_ALAN = { S: 4, H: 7 }, HARF_AD = { S: "Makam", H: "Yöre" };
 const ALFABE = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ".split("");
 let harfSecili = "";
+// 50 ve ustu eserli adlar pastel renkte (yan yana renkler birbirinden uzak: altin aci); azlar renksiz
+const HARF_ESIK = 50;
+function pastel(i, l = 86) { return "hsl(" + Math.round((20 + i * 137.5) % 360) + ",65%," + l + "%)"; }
 function basHarf(d) { const c = (d || "").trim().charAt(0).toLocaleUpperCase("tr"); return ({ "Â": "A", "Î": "İ", "Û": "U" })[c] || c; }
 function harfSuzgeci() { return suzgecler.find(s => s.alan === HARF_ALAN[aktifTur]); }
 function harfleriCiz() {
@@ -585,8 +589,10 @@ function harfleriCiz() {
       (var_.has(h) && !kayitsizMod ? "" : " disabled") + ' title="' + h + ' harfiyle başlayan ' + HARF_AD[aktifTur].toLocaleLowerCase("tr") + 'lar">' + h + "</button>").join("") +
     (harfSecili ? '<button class="baglanti harf-sil" data-h="">harfi kaldır ✕</button>' : "");
   const secili = s.el.value.trim();
-  $("harf-adlar").innerHTML = harfSecili && !kayitsizMod ? s.secenekler.filter(([d]) => basHarf(d) === harfSecili).map(([d, n]) =>
-    '<button class="ad' + (d === secili ? " aktif" : "") + '" data-ad="' + esc(d) + '">' + esc(d) + "<small>" + n.toLocaleString("tr") + "</small></button>").join("") : "";
+  let renk = 0;
+  $("harf-adlar").innerHTML = harfSecili && !kayitsizMod ? s.secenekler.filter(([d]) => basHarf(d) === harfSecili).map(([d, n], _, __, k = n >= HARF_ESIK ? renk++ : -1) =>
+    '<button class="ad' + (n >= HARF_ESIK ? " cok" : "") + (d === secili ? " aktif" : "") + '" data-ad="' + esc(d) + '"' +
+    (k >= 0 ? ' style="background:' + pastel(k) + ";border-color:" + pastel(k, 62) + '"' : "") + ">" + esc(d) + "<small>" + n.toLocaleString("tr") + "</small></button>").join("") : "";
 }
 $("harfler").addEventListener("click", ev => {
   const b = ev.target.closest("button");
